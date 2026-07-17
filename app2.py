@@ -245,7 +245,6 @@ def create_resume_pdf():
             pdf.set_text_color(*text_color)
             pdf.cell(0, 6, address, ln=True)
 
-    # FIXED: fpdf2 directly returns bytes/bytearray object, no .encode() needed here
     return pdf.output()
 
 # Bottom Action Button for Generating Professional PDF
@@ -256,11 +255,10 @@ if st.button("🔥 GENERATE PROFESSIONAL RESUME PDF", use_container_width=True):
     else:
         with st.spinner("Generating premium aligned PDF file..."):
             try:
-                pdf_bytes = create_resume_pdf()
+                pdf_output = create_resume_pdf()
                 
-                # FIXED: Checking if pdf_bytes is string or already a byte-like object
-                if isinstance(pdf_bytes, str):
-                    pdf_bytes = pdf_bytes.encode('latin1')
+                # FIXED: Strongly casting bytearray into standard immutable bytes object
+                pdf_bytes = bytes(pdf_output)
                 
                 base64_pdf = base64.b64encode(pdf_bytes).decode('utf-8')
                 pdf_display = f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="100%" height="600" type="application/pdf"></iframe>'
