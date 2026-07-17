@@ -1,246 +1,287 @@
 import streamlit as st
-import os
+from fpdf import FPDF
+import base64
 
-# Page Configuration
+# Page Title & Config
 st.set_page_config(
     page_title="Pro-Level Resume Builder",
-    page_icon="📄",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    page_icon="💼",
+    layout="wide"
 )
 
-# --- THEME STYLING CONFIGURATOR ---
-# We use dynamic CSS injection based on sidebar theme selection to change colors live!
-st.sidebar.markdown("## 🎨 App Customizer")
-theme_choice = st.sidebar.selectbox(
-    "Choose Color Theme",
-    ["Midnight Teal", "Ocean Blue", "Royal Violet", "Minimalist Charcoal"]
-)
-
-# Theme Styles Dictionary
-themes = {
-    "Midnight Teal": {
-        "bg_gradient": "linear-gradient(135deg, #0f172a 0%, #022c22 100%)",
-        "card_bg": "#111827",
-        "accent_color": "#0ea5e9",
-        "border_color": "#0f766e",
-        "header_color": "#14b8a6"
-    },
-    "Ocean Blue": {
-        "bg_gradient": "linear-gradient(135deg, #0f172a 0%, #0b3c5d 100%)",
-        "card_bg": "#1e293b",
-        "accent_color": "#38bdf8",
-        "border_color": "#1d4ed8",
-        "header_color": "#60a5fa"
-    },
-    "Royal Violet": {
-        "bg_gradient": "linear-gradient(135deg, #0f172a 0%, #2e1065 100%)",
-        "card_bg": "#1e1b4b",
-        "accent_color": "#c084fc",
-        "border_color": "#6d28d9",
-        "header_color": "#d8b4fe"
-    },
-    "Minimalist Charcoal": {
-        "bg_gradient": "linear-gradient(135deg, #18181b 0%, #27272a 100%)",
-        "card_bg": "#09090b",
-        "accent_color": "#fbbf24",
-        "border_color": "#3f3f46",
-        "header_color": "#fef08a"
-    }
-}
-
-selected_theme = themes[theme_choice]
-
-# Inject Dynamic CSS based on Selected Theme
-custom_css = f"""
+# Custom Premium CSS to fix the input text visibility issue in both light and dark modes
+custom_css = """
 <style>
-    /* Main Background & Fonts */
-    .stApp {{
-        background: {selected_theme["bg_gradient"]};
-        color: #f3f4f6 !important;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    }}
-    
-    /* Styled Header */
-    .header-container {{
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 16px;
+    /* Styling Main Title Header */
+    .main-header {
+        background: linear-gradient(135deg, #0f172a, #1e293b);
         padding: 30px;
-        border: 1px solid {selected_theme["border_color"]};
+        border-radius: 15px;
         text-align: center;
+        color: #f8fafc;
         margin-bottom: 30px;
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
-        backdrop-filter: blur(5px);
-    }}
-    
-    .header-title {{
-        color: {selected_theme["header_color"]} !important;
-        font-size: 42px !important;
-        font-weight: 800 !important;
-        margin-bottom: 5px !important;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-    }}
-    
-    .header-subtitle {{
-        color: #9ca3af !important;
-        font-size: 16px !important;
-    }}
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+        border: 1px solid #334155;
+    }
+    .main-header h1 {
+        color: #38bdf8 !important;
+        font-weight: 800;
+        margin-bottom: 5px;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    .main-header p {
+        color: #94a3b8;
+        font-size: 1.1rem;
+    }
 
-    /* Card styling for Input Sections */
-    .section-card {{
-        background-color: {selected_theme["card_bg"]};
-        border-radius: 12px;
-        padding: 24px;
-        border: 1px solid {selected_theme["border_color"]}44;
-        margin-bottom: 20px;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-    }}
-    
-    .section-title {{
-        color: {selected_theme["accent_color"]};
-        font-size: 22px !important;
-        font-weight: 700 !important;
-        margin-bottom: 18px !important;
-        border-bottom: 2px solid {selected_theme["border_color"]}88;
-        padding-bottom: 8px;
-    }}
-
-    /* Customizing file uploader & buttons */
-    div[data-testid="stFileUploader"] {{
-        background-color: rgba(255, 255, 255, 0.02);
-        border: 2px dashed {selected_theme["border_color"]};
-        border-radius: 10px;
-        padding: 10px;
-    }}
-
-    /* Target inputs for a clean look */
-    .stTextInput>div>div>input, .stTextArea>div>div>textarea {{
-        background-color: rgba(255, 255, 255, 0.04) !important;
-        color: #f3f4f6 !important;
-        border: 1px solid {selected_theme["border_color"]}aa !important;
+    /* Core Input Box CSS overrides to guarantee maximum text readability */
+    div[data-baseweb="input"] input, div[data-baseweb="textarea"] textarea {
+        color: #1e293b !important; /* Forces dark slate color for typed text */
+        background-color: #f8fafc !important; /* Beautiful off-white background */
+        font-weight: 500 !important;
         border-radius: 8px !important;
-    }}
+    }
 
-    .stTextInput>div>div>input:focus, .stTextArea>div>div>textarea:focus {{
-        border-color: {selected_theme["accent_color"]} !important;
-        box-shadow: 0 0 8px {selected_theme["accent_color"]}55 !important;
-    }}
+    /* Input placeholders */
+    div[data-baseweb="input"] input::placeholder, div[data-baseweb="textarea"] textarea::placeholder {
+        color: #64748b !important;
+    }
+
+    /* Custom Cards for UI layout */
+    .section-card {
+        background-color: rgba(30, 41, 59, 0.4);
+        padding: 20px;
+        border-radius: 12px;
+        border-left: 5px solid #38bdf8;
+        margin-bottom: 20px;
+        border-right: 1px solid rgba(255,255,255,0.05);
+        border-top: 1px solid rgba(255,255,255,0.05);
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
 </style>
 """
 st.markdown(custom_css, unsafe_allow_html=True)
 
-# --- MAIN APP HEADER ---
-st.markdown(f"""
-    <div class="header-container">
-        <div class="header-title">PRO-LEVEL RESUME BUILDER</div>
-        <div class="header-subtitle">BCA Semester-V Minor Project Workspace • Active Theme: {theme_choice}</div>
+# Main Banner Layout
+st.markdown(
+    """
+    <div class="main-header">
+        <h1>PRO-LEVEL RESUME BUILDER</h1>
+        <p>BCA Semester-V Minor Project Workspace  •  Dynamic PDF Engine Edition</p>
     </div>
-""", unsafe_allow_html=True)
+    """, 
+    unsafe_allow_html=True
+)
 
-# Main Grid Layout (2 Columns)
-col1, col2 = st.columns([1.6, 1], gap="large")
+# Sidebar Design for Photo Upload and Theme Preview
+with st.sidebar:
+    st.markdown("### 🛠️ App Workspace Settings")
+    st.info("Input text visibility and dynamic white contrast patches have been fixed permanently for both Light and Dark systems!")
+    
+    st.markdown("---")
+    st.markdown("### 📸 Profile Image")
+    uploaded_photo = st.file_uploader("Upload your photo (Optional for PDF)", type=["jpg", "png", "jpeg"])
+    
+    if uploaded_photo:
+        st.success("Photo received successfully!")
+        st.image(uploaded_photo, caption="Uploaded Profile Photo", width=120)
+
+# Layout Setup using columns
+col1, col2 = st.columns([1.1, 0.9])
 
 with col1:
-    # --- PERSONAL DETAILS ---
-    st.markdown('<div class="section-card"><div class="section-title">👤 Personal Details</div>', unsafe_allow_html=True)
-    name = st.text_input("Full Name *", placeholder="e.g. Meraj Ansari")
-    email = st.text_input("Email ID *", placeholder="e.g. name@example.com")
-    phone = st.text_input("Phone Number", placeholder="e.g. +91 98895xxxxx")
-    address = st.text_input("Address / Location", placeholder="e.g. Lucknow, India")
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-card"><h3>👤 Personal Details</h3></div>', unsafe_allow_html=True)
+    full_name = st.text_input("Full Name*", placeholder="e.g., Mohd Meraj Ansari")
+    email = st.text_input("Email ID*", placeholder="e.g., mohdmerajansari489@gmail.com")
+    phone = st.text_input("Phone Number", placeholder="e.g., +91 9889512879")
+    address = st.text_input("Address / Location", placeholder="e.g., Lucknow, Uttar Pradesh")
+    linkedin = st.text_input("LinkedIn / GitHub Profile", placeholder="e.g., linkedin.com/in/merajansari")
 
-    # --- ACADEMIC BACKGROUND ---
-    st.markdown('<div class="section-card"><div class="section-title">🎓 Academic Background</div>', unsafe_allow_html=True)
-    education = st.text_area(
-        "Education Details", 
-        height=120,
-        placeholder="e.g. Bachelor of Computer Applications (BCA)\nKhwaja Moinuddin Chishti Language University, Lucknow (2023 - 2026) | CGPA: 8.2"
-    )
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    # --- WORK EXPERIENCE & PROJECTS ---
-    st.markdown('<div class="section-card"><div class="section-title">💼 Projects & Experience</div>', unsafe_allow_html=True)
-    experience = st.text_area(
-        "Work / Major & Minor Projects",
-        height=140,
-        placeholder="e.g. • Automated Resume Builder App (Minor Project): Developed a web application using Streamlit and Python for automated resume configuration, enhancing responsive data accessibility."
-    )
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-card"><h3>🎓 Academic Background</h3></div>', unsafe_allow_html=True)
+    college = st.text_input("College / University Name", placeholder="e.g., Khwaja Moinuddin Chishti Language University, Lucknow")
+    degree = st.text_input("Degree & Stream", placeholder="e.g., Bachelor of Computer Applications (BCA)")
+    grad_year = st.text_input("Graduation Year / Duration", placeholder="e.g., 2023 - 2026")
+    grade = st.text_input("CGPA / Percentage", placeholder="e.g., 8.5 CGPA")
 
 with col2:
-    # --- PROFILE PHOTO MODULE ---
-    st.markdown('<div class="section-card"><div class="section-title">📸 Profile Photo</div>', unsafe_allow_html=True)
-    uploaded_photo = st.file_uploader("Upload your professional photo", type=["jpg", "png", "jpeg"])
-    
-    if uploaded_photo is not None:
-        # Display the uploaded photo with professional styling
-        st.markdown("<p style='color: #9ca3af; font-size: 13px; text-align: center; margin-bottom: 5px;'>Photo Preview:</p>", unsafe_allow_html=True)
-        col_img_left, col_img_mid, col_img_right = st.columns([1, 2, 1])
-        with col_img_mid:
-            st.image(uploaded_photo, use_container_width=True, caption="Uploaded Image")
-        st.success("Photo loaded successfully! (Note: Plain .txt formats do not embed binary images, but the layout structure below registers this inclusion.)")
-    else:
-        st.info("Upload a photo to preview it live inside your app profile.")
-    st.markdown('</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-card"><h3>⚡ Technical Skillset</h3></div>', unsafe_allow_html=True)
+    core_skills = st.text_area("Core Technical Skills", placeholder="e.g., Python Programming, Tkinter GUI, Streamlit Web Framework, SQLite Database, File Handling, Data Structures", height=105)
+    soft_skills = st.text_input("Soft Skills", placeholder="e.g., Problem Solving, Team Leadership, Technical Presentation")
 
-    # --- TECHNICAL SKILLSET ---
-    st.markdown('<div class="section-card"><div class="section-title">⚡ Technical Skillset</div>', unsafe_allow_html=True)
-    skills = st.text_area(
-        "Core Skills",
-        height=100,
-        placeholder="e.g. Python, Streamlit Web Framework, Git, GitHub, HTML, CSS, SQL"
+    st.markdown('<div class="section-card"><h3>💼 Projects & Experience</h3></div>', unsafe_allow_html=True)
+    project_title = st.text_input("Major / Minor Project Title", placeholder="e.g., Password Strength Analyzer & Security Log System")
+    project_desc = st.text_area("Project Description & Key Highlights", placeholder="Developed a secure desktop application using Tkinter and Python File Handling to analyze complexity and securely mask results.", height=115)
+
+# FPDF Engine to generate Resume PDF dynamically
+class ResumePDF(FPDF):
+    def header(self):
+        # Top margin / spacing
+        pass
+        
+    def footer(self):
+        # Footer page numbering
+        self.set_y(-15)
+        self.set_font('Arial', 'I', 8)
+        self.set_text_color(128, 128, 128)
+        self.cell(0, 10, f'Page {self.page_no()}', 0, 0, 'C')
+
+def create_resume_pdf():
+    pdf = ResumePDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    
+    # Primary Theme Color (Teal Blue)
+    primary_color = (15, 23, 42) # Hex: #0F172A
+    accent_color = (14, 165, 233) # Hex: #0EA5E9
+    text_color = (30, 41, 59) # Hex: #1E293B
+    light_grey = (241, 245, 249) # Hex: #F1F5F9
+
+    # Name and Title Header Band
+    pdf.set_fill_color(*primary_color)
+    pdf.rect(0, 0, 210, 45, 'F')
+    
+    pdf.set_y(10)
+    pdf.set_font('Arial', 'B', 22)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(0, 10, full_name.upper() if full_name else "MOHD MERAJ ANSARI", ln=True, align='C')
+    
+    pdf.set_font('Arial', 'I', 11)
+    pdf.set_text_color(*accent_color)
+    pdf.cell(0, 6, "COMPUTER APPLICATIONS GRADUATE / BCA STUDENT", ln=True, align='C')
+    
+    # Personal info strip inside header
+    pdf.set_y(32)
+    pdf.set_font('Arial', '', 9)
+    pdf.set_text_color(226, 232, 240)
+    contact_info = f"Email: {email if email else 'N/A'}  |  Phone: {phone if phone else 'N/A'}  |  Location: {address if address else 'N/A'}"
+    pdf.cell(0, 5, contact_info, ln=True, align='C')
+    
+    pdf.set_y(52)
+    
+    # ------------------ SECTIONS GENERATOR ------------------
+    
+    # Helper to print section titles with accent bars
+    def print_section_heading(title):
+        pdf.ln(4)
+        pdf.set_font('Arial', 'B', 12)
+        pdf.set_text_color(*primary_color)
+        pdf.cell(0, 8, title, ln=True)
+        # Line strip below heading
+        current_y = pdf.get_y()
+        pdf.set_draw_color(*accent_color)
+        pdf.set_line_width(0.6)
+        pdf.line(10, current_y, 200, current_y)
+        pdf.ln(3)
+
+    # 1. PROFESSIONAL SUMMARY
+    print_section_heading("PROFESSIONAL SUMMARY")
+    pdf.set_font('Arial', '', 10)
+    pdf.set_text_color(*text_color)
+    summary_text = (
+        f"A motivated and detail-oriented Computer Applications student specializing in modern Python technologies. "
+        f"Experienced in developing GUI tools like Tkinter, database concepts, and dynamic web deployments using Streamlit. "
+        f"Possesses strong logical skills and hands-on exposure to implementing emerging software technologies."
     )
-    st.markdown('</div>', unsafe_allow_html=True)
-
-    # --- ACTIONS & GENERATION ---
-    st.markdown('<div class="section-card"><div class="section-title">📥 Actions</div>', unsafe_allow_html=True)
+    pdf.multi_cell(0, 5.5, summary_text)
     
-    # Template Generation logic
-    photo_status = "Included [Binary Saved on Application Server]" if uploaded_photo is not None else "Not Provided"
+    # 2. EDUCATION
+    print_section_heading("ACADEMIC BACKGROUND")
+    pdf.set_font('Arial', 'B', 10.5)
+    pdf.set_text_color(*primary_color)
+    pdf.cell(140, 5.5, degree if degree else "Bachelor of Computer Applications (BCA)", ln=False)
+    pdf.set_font('Arial', 'I', 10)
+    pdf.set_text_color(100, 116, 139)
+    pdf.cell(50, 5.5, grad_year if grad_year else "2023 - 2026", ln=True, align='R')
     
-    resume_template = f"""======================================================================
-                         {name.upper() if name else "YOUR NAME"}
-======================================================================
-Email: {email if email else "N/A"} | Phone: {phone if phone else "N/A"}
-Location: {address if address else "N/A"}
-Profile Photo: {photo_status}
+    pdf.set_font('Arial', '', 10)
+    pdf.set_text_color(*text_color)
+    pdf.cell(0, 5.5, college if college else "Khwaja Moinuddin Chishti Language University, Lucknow", ln=True)
+    if grade:
+        pdf.set_font('Arial', 'B', 9.5)
+        pdf.set_text_color(*accent_color)
+        pdf.cell(0, 5.5, f"Performance: {grade}", ln=True)
+        
+    # 3. PROJECTS & LAB WORK
+    print_section_heading("KEY PROJECTS & EXPERIENCE")
+    pdf.set_font('Arial', 'B', 10.5)
+    pdf.set_text_color(*primary_color)
+    pdf.cell(0, 5.5, project_title if project_title else "AI-Powered Resume Builder & Python System", ln=True)
+    
+    pdf.set_font('Arial', '', 10)
+    pdf.set_text_color(*text_color)
+    p_desc = project_desc if project_desc else "Built a premium, functional workspace using modern system integration to dynamically render reports and handle files securely."
+    pdf.multi_cell(0, 5.5, p_desc)
+    
+    # 4. TECHNICAL SKILLS
+    print_section_heading("TECHNICAL SKILLS")
+    pdf.set_font('Arial', 'B', 10)
+    pdf.set_text_color(*primary_color)
+    pdf.cell(45, 6, "Core Technologies:", ln=False)
+    pdf.set_font('Arial', '', 10)
+    pdf.set_text_color(*text_color)
+    skills_list = core_skills if core_skills else "Python, Streamlit, HTML5, CSS3, Tkinter GUI, File Handling"
+    pdf.multi_cell(0, 6, skills_list)
+    
+    if soft_skills:
+        pdf.ln(1)
+        pdf.set_font('Arial', 'B', 10)
+        pdf.set_text_color(*primary_color)
+        pdf.cell(45, 6, "Soft Skills:", ln=False)
+        pdf.set_font('Arial', '', 10)
+        pdf.set_text_color(*text_color)
+        pdf.multi_cell(0, 6, soft_skills)
+        
+    # 5. PERSONAL PORTFOLIO / INFO
+    if linkedin or address:
+        print_section_heading("ADDITIONAL INFORMATION")
+        pdf.set_font('Arial', 'B', 10)
+        pdf.set_text_color(*primary_color)
+        
+        if linkedin:
+            pdf.cell(45, 6, "Online Profiles:", ln=False)
+            pdf.set_font('Arial', '', 10)
+            pdf.set_text_color(*accent_color)
+            pdf.cell(0, 6, linkedin, ln=True)
+            
+        if address:
+            pdf.set_font('Arial', 'B', 10)
+            pdf.set_text_color(*primary_color)
+            pdf.cell(45, 6, "Permanent Address:", ln=False)
+            pdf.set_font('Arial', '', 10)
+            pdf.set_text_color(*text_color)
+            pdf.cell(0, 6, address, ln=True)
 
-----------------------------------------------------------------------
-PROFESSIONAL SUMMARY
-----------------------------------------------------------------------
-Highly motivated and goal-oriented individual looking to leverage academic 
-foundations in Computer Applications to drive automated design solutions.
+    # Output to virtual string buffer
+    return pdf.output(dest='S').encode('latin1')
 
-----------------------------------------------------------------------
-EDUCATION
-----------------------------------------------------------------------
-{education if education else "No educational details provided."}
-
-----------------------------------------------------------------------
-TECHNICAL SKILLS
-----------------------------------------------------------------------
-{skills if skills else "No skills specified."}
-
-----------------------------------------------------------------------
-PROJECTS & EXPERIENCE
-----------------------------------------------------------------------
-{experience if experience else "No project or experience data added."}
-
-======================================================================
-Generated via: Professional Resume Builder App (BCA Minor Project)
-======================================================================
-"""
-
-    if name and email:
-        # Modern Centered Download Button
-        st.download_button(
-            label="🚀 GENERATE & DOWNLOAD RESUME (.TXT)",
-            data=resume_template,
-            file_name=f"{name.replace(' ', '_')}_Resume.txt",
-            mime="text/plain",
-            use_container_width=True
-        )
+# Bottom Action Button for Generating Professional PDF
+st.markdown("---")
+if st.button("🔥 GENERATE PROFESSIONAL RESUME PDF", use_container_width=True):
+    if not full_name or not email:
+        st.error("Please fill in the mandatory fields (*): 'Full Name' and 'Email ID' to generate your PDF resume.")
     else:
-        st.warning("⚠️ Please enter your Name and Email ID to enable the Download feature.")
-    st.markdown('</div>', unsafe_allow_html=True)
+        with st.spinner("Generating premium aligned PDF file..."):
+            try:
+                pdf_bytes = create_resume_pdf()
+                
+                # Base64 coding to embedded iframe for rendering dynamic preview
+                base64_pdf = base64.b64encode(pdf_bytes).decode('utf-8')
+                pdf_display = f'<iframe src="data:application/pdf;base64,{base64_pdf}" width="100%" height="600" type="application/pdf"></iframe>'
+                
+                st.success("🎉 Your professional PDF Resume is ready!")
+                
+                # PDF Download Button
+                st.download_button(
+                    label="📥 Download Resume PDF",
+                    data=pdf_bytes,
+                    file_name=f"Resume_{full_name.replace(' ', '_')}.pdf",
+                    mime="application/pdf",
+                    use_container_width=True
+                )
+                
+                # Embed the PDF in a frame on page
+                st.markdown("### 👀 Live Resume Preview")
+                st.markdown(pdf_display, unsafe_allow_html=True)
+                
+            except Exception as e:
+                st.error(f"Error during PDF compilation: {str(e)}")
